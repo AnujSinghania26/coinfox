@@ -14,10 +14,12 @@ import Coin from './Pages/Coin';
 import Pie from './Pages/Pie';
 import Menu from './Pages/Menu';
 import SupportedCoins from './Pages/SupportedCoins';
+import Analytics from './Pages/Analytics';
 
 import './App.css';
 import Blockstack from "./Components/Blockstack";
 import NotificationSystem from "./Components/Notifications";
+import AlertNotification from "./Components/AlertNotification";
 
 import { translationStrings } from './Utils/i18n';
 const string = translationStrings();
@@ -75,6 +77,7 @@ class App extends Component {
       blockstack: isUserSignedIn(), //returns true if user is logged in
       gaiaStorage: 'coinfox.json',
       supportedCurrencies: supportedCurrencies,
+      alerts: [], // price alerts
     }
   }
 
@@ -296,6 +299,11 @@ class App extends Component {
 
     })
     this.setState({ marketData });
+    
+    // Check alerts after market data is updated
+    setTimeout(() => {
+      this.checkAlerts();
+    }, 1000);
   }
 
   readLocalStorage() {
@@ -430,7 +438,11 @@ class App extends Component {
         })
         // @TODO return promise here, then setState
         .then((userData) => {
-          this.setState(userData);
+          this.setState({
+            coinz: userData.coinz,
+            pref: userData.pref,
+            alerts: userData.alerts || []
+          });
         })
         .then(() => {
           this.marketData(this.state.coinz);
@@ -460,10 +472,12 @@ class App extends Component {
 
     } else {
       const storage = this.readLocalStorage();
+      const alerts = localStorage.alerts ? JSON.parse(localStorage.alerts) : [];
       this.marketData(storage.coinz);
       this.setState({
         coinz: storage.coinz,
-        pref: storage.pref
+        pref: storage.pref,
+        alerts: alerts
       });
       this.fetchExchangeRates();
     }
@@ -506,7 +520,8 @@ class App extends Component {
         // delete from blockstack
         const data = {
           coinz: current,
-          pref: this.state.pref
+          pref: this.state.pref,
+          alerts: this.state.alerts
         };
         const encrypt = true;
         putFile(this.state.gaiaStorage, JSON.stringify(data), encrypt)
@@ -531,6 +546,66 @@ class App extends Component {
 
     }
   }
+
+  // Alert management methods
+  saveAlertsToStorage = (alerts) => {
+    if (isUserSignedIn()) {
+      const data = {
+        coinz: this.state.coinz,
+        pref: this.state.pref,
+        alerts: alerts
+      };
+      const encrypt = true;
+      putFile(this.state.gaiaStorage, JSON.stringify(data), encrypt)
+        .then(() => {
+          this.setState({ alerts: alerts });
+        })
+        .catch((ex) => {
+          console.log(ex, 'Gaia put exception for alerts');
+        });
+    } else {
+      localStorage.setItem("alerts", JSON.stringify(alerts));
+      this.setState({ alerts: alerts });
+    }
+  };
+
+  checkAlerts = () => {
+    const { alerts, marketData, exchangeRate } = this.state;
+    if (!alerts.length || !marketData) return;
+
+    let updatedAlerts = [...alerts];
+    let hasChanges = false;
+
+    alerts.forEach((alert, index) => {
+      if (alert.isActive && !alert.triggered && marketData[alert.coin.toLowerCase()]) {
+        const currentPrice = marketData[alert.coin.toLowerCase()].ticker.price * exchangeRate;
+        const shouldTrigger = this.shouldTriggerAlert(alert, currentPrice);
+        
+        if (shouldTrigger) {
+          updatedAlerts[index] = {
+            ...alert,
+            triggered: true,
+            triggeredAt: new Date().toISOString()
+          };
+          hasChanges = true;
+        }
+      }
+    });
+
+    if (hasChanges) {
+      this.saveAlertsToStorage(updatedAlerts);
+    }
+  };
+
+  shouldTriggerAlert = (alert, currentPrice) => {
+    if (alert.type === 'above' && currentPrice >= alert.price) {
+      return true;
+    }
+    if (alert.type === 'below' && currentPrice <= alert.price) {
+      return true;
+    }
+    return false;
+  };
 
   render() {
     const exchangeRate = this.state.exchangeRates[this.state.pref.currency]
@@ -585,6 +660,8 @@ class App extends Component {
                   deleteCoin={this.deleteCoin}
                   currency={this.state.pref && this.state.pref.currency || "USD"}
                   language={this.state.pref && this.state.pref.language || "EN"}
+                  alerts={this.state.alerts}
+                  onAlertsChange={this.saveAlertsToStorage}
                 />
               }
             />
@@ -617,7 +694,26 @@ class App extends Component {
 
             <Route path="/supportedcoins" component={SupportedCoins} />
 
+            <Route path="/analytics"
+              render={
+                (props) => <Analytics {...props}
+                  coinz={this.state.coinz}
+                  marketData={this.state.marketData}
+                  exchangeRate={exchangeRate}
+                  currency={this.state.pref && this.state.pref.currency || "USD"}
+                  language={this.state.pref && this.state.pref.language || "EN"}
+                  blockstack={this.state.blockstack}
+                />
+              }
+            />
+
           </Switch>
+          
+          {/* Alert Notifications */}
+          <AlertNotification 
+            alerts={this.state.alerts}
+            currency={this.state.pref && this.state.pref.currency || "USD"}
+          />
         </div>
       </BrowserRouter>
     );

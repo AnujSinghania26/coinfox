@@ -85,6 +85,9 @@ class Home extends Component {
             sortBy={this.state.sortBy}
           />
           <div className="toggleView">
+            <Link to="/analytics" className="analytics-btn" title="Portfolio Analytics">
+              <i className="fa fa-lg fa-chart-line" aria-hidden="true"></i>
+            </Link>
             <i onClick={this.toggleView} className={this.state.listView ? "fa fa-lg fa-pie-chart" : "fa fa-lg fa-th-list"} aria-hidden="true"></i>
           </div>
           {!this.state.listView && <Pie

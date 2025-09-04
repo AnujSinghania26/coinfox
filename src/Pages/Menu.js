@@ -38,6 +38,13 @@ class Menu extends Component {
 
         <ImportExport language={language}/>
 
+        <div className="menuItem">
+          <Link to="/analytics" className="menuLink">
+            <i className="fa fa-chart-line" aria-hidden="true"></i>
+            <span>Portfolio Analytics</span>
+          </Link>
+        </div>
+
         <div>
           <hr/>
           <p className="center">

@@ -4,9 +4,6 @@ import {translationStrings} from '../Utils/i18n';
 import fetch from "fetch-retry";
 import styled from 'styled-components';
 import VirtualizedSelect from 'react-virtualized-select'
-import 'react-select/dist/react-select.css';
-import 'react-virtualized/styles.css'
-import 'react-virtualized-select/styles.css'
 import { showNotification } from './Notifications';
 
 const Title = styled.h3`

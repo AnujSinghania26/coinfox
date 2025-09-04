@@ -1,10 +1,29 @@
 import React, { Component } from 'react';
 import {Link} from 'react-router-dom';
 import Chart from "../Components/Chart";
+import EnhancedChart from "../Components/EnhancedChart";
+import PriceAlert from "../Components/PriceAlert";
 import { $numberWithCommas, $currencySymbol, returnMultiple } from '../Utils/Helpers';
 import {translationStrings} from '../Utils/i18n';
 
 class Coin extends Component {
+  constructor(props) {
+    super(props);
+    this.state = {
+      alerts: this.props.alerts || [],
+      useEnhancedChart: true
+    };
+  }
+
+  handleAlertsChange = async (updatedAlerts) => {
+    this.setState({ alerts: updatedAlerts });
+    
+    // Save alerts to storage (localStorage or Blockstack)
+    if (this.props.onAlertsChange) {
+      await this.props.onAlertsChange(updatedAlerts);
+    }
+  };
+
   render() {
     const string = translationStrings(this.props.language);
     // https://github.com/ReactTraining/react-router/blob/master/packages/react-router-dom/docs/guides/scroll-restoration.md
@@ -84,7 +103,17 @@ class Coin extends Component {
           <p>{returnMultiple(currentValue, totalCostBasis).toFixed(2)}x</p>
 
           <div className="theChart">
-            <Chart chartColor={chartColor} exchangeRate={this.props.exchangeRate} ticker={coin} />
+            {this.state.useEnhancedChart ? (
+              <EnhancedChart
+                chartType="price"
+                exchangeRate={this.props.exchangeRate}
+                ticker={coin}
+                currency={this.props.currency}
+                containerId={`chart-${coin}`}
+              />
+            ) : (
+              <Chart chartColor={chartColor} exchangeRate={this.props.exchangeRate} ticker={coin} />
+            )}
           </div>
 
           {changellyCoins.includes(coin.toUpperCase()) &&
@@ -149,6 +178,14 @@ class Coin extends Component {
               <span onClick={()=>this.props.deleteCoin(coin, this.props.history)} className="lightGray"><i className="fa fa-trash" aria-hidden="true"></i></span>
             </span>
           </div>
+
+          {/* Price Alert Component */}
+          <PriceAlert
+            coin={coin}
+            alerts={this.state.alerts}
+            currency={this.props.currency}
+            onAlertsChange={this.handleAlertsChange}
+          />
 
         </div>
       </div>
